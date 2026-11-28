@@ -1,0 +1,19 @@
+name: AntiCombatLog
+version: '${project.version}'
+main: me.anticombatlog.AntiCombatLog
+api-version: '1.21.11'
+description: Anti-Combat-Log mit XP-Level-Timer, /spawn und /setspawn
+commands:
+  spawn:
+    description: Teleportiert dich zum Spawn
+    permission: anticombatlog.spawn
+  setspawn:
+    description: Setzt den Spawn
+    permission: anticombatlog.setspawn
+permissions:
+  anticombatlog.spawn:
+    description: Erlaubt /spawn
+    default: true
+  anticombatlog.setspawn:
+    description: Erlaubt /setspawn
+    default: op

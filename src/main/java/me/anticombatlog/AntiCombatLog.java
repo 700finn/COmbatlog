@@ -16,7 +16,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerPickupExperienceEvent;
+import org.bukkit.event.player.PlayerExpChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -38,6 +38,8 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
     private final Map<UUID, Long> tagged = new HashMap<>();
     /** Ursprüngliches XP des Spielers, wird nach dem Combat wiederhergestellt */
     private final Map<UUID, SavedXp> savedXp = new HashMap<>();
+    /** XP-Punkte, die im Kampf eingesammelt wurden und danach gutgeschrieben werden */
+    private final Map<UUID, Integer> pendingXp = new HashMap<>();
 
     private int durationSeconds;
     private final Set<String> blockedCommands = new HashSet<>();
@@ -85,6 +87,7 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
         UUID id = p.getUniqueId();
         if (!tagged.containsKey(id)) {
             savedXp.put(id, new SavedXp(p.getLevel(), p.getExp()));
+            pendingXp.put(id, 0);
             send(p, "combat-start");
         }
         tagged.put(id, System.currentTimeMillis() + durationSeconds * 1000L);
@@ -96,9 +99,13 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
             return;
         }
         SavedXp s = savedXp.remove(id);
+        Integer pending = pendingXp.remove(id);
         if (s != null) {
             p.setLevel(s.level());
             p.setExp(s.exp());
+        }
+        if (pending != null && pending > 0) {
+            p.giveExp(pending);
         }
         if (message) {
             send(p, "combat-end");
@@ -112,6 +119,7 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
             if (p == null) {
                 tagged.remove(entry.getKey());
                 savedXp.remove(entry.getKey());
+                pendingXp.remove(entry.getKey());
                 continue;
             }
             long remaining = entry.getValue() - now;
@@ -136,8 +144,8 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
         Player attacker = null;
         if (e.getDamager() instanceof Player p) {
             attacker = p;
-        } else if (e.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) {
-            attacker = p;
+        } else if (e.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player shooter) {
+            attacker = shooter;
         }
         if (attacker == null || attacker.equals(victim)) {
             return;
@@ -189,10 +197,15 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
     }
 
     @EventHandler
-    public void onXpPickup(PlayerPickupExperienceEvent e) {
-        if (isInCombat(e.getPlayer())) {
-            e.setCancelled(true); // würde sonst den Timer-Anzeige stören
+    public void onExpChange(PlayerExpChangeEvent e) {
+        Player p = e.getPlayer();
+        if (!isInCombat(p)) {
+            return;
         }
+        // XP im Kampf merken und erst nach dem Combat gutschreiben,
+        // damit die Timer-Anzeige nicht gestört wird
+        pendingXp.merge(p.getUniqueId(), e.getAmount(), Integer::sum);
+        e.setAmount(0);
     }
 
     // ------------------------------------------------------------------

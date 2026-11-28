@@ -1,0 +1,17 @@
+# Dauer des Combat-Timers in Sekunden
+combat-duration: 15
+
+# Befehle, die im Kampf gesperrt sind (ohne /)
+blocked-commands:
+  - spawn
+
+# Nachrichten (MiniMessage-Format)
+messages:
+  combat-start: "<red>Du befindest dich im Kampf! Logge dich nicht aus!"
+  combat-end: "<green>Du bist nicht mehr im Kampf."
+  command-blocked: "<red>Du kannst diesen Befehl im Kampf nicht benutzen!"
+  combat-logged: "<red><player> hat sich im Kampf ausgeloggt und wurde getötet!"
+  spawn-set: "<green>Spawn wurde gesetzt."
+  spawn-not-set: "<red>Es wurde noch kein Spawn gesetzt."
+  teleported: "<green>Du wurdest zum Spawn teleportiert."
+  players-only: "<red>Dieser Befehl ist nur für Spieler."

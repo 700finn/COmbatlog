@@ -17,7 +17,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerExpChangeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.HashMap;
@@ -42,6 +44,8 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
     private final Map<UUID, Integer> pendingXp = new HashMap<>();
 
     private int durationSeconds;
+    private boolean spawnOnDeath;
+    private boolean spawnOnJoin;
     private final Set<String> blockedCommands = new HashSet<>();
 
     @Override
@@ -69,10 +73,20 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
 
     private void loadSettings() {
         durationSeconds = Math.max(1, getConfig().getInt("combat-duration", 15));
+        spawnOnDeath = getConfig().getBoolean("spawn-on-death", true);
+        spawnOnJoin = getConfig().getBoolean("spawn-on-join", true);
         blockedCommands.clear();
         for (String s : getConfig().getStringList("blocked-commands")) {
             blockedCommands.add(s.toLowerCase(Locale.ROOT));
         }
+    }
+
+    private Location getSpawn() {
+        Location spawn = getConfig().getLocation("spawn");
+        if (spawn == null || spawn.getWorld() == null) {
+            return null;
+        }
+        return spawn;
     }
 
     // ------------------------------------------------------------------
@@ -196,6 +210,32 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
         }
     }
 
+    /** Nach dem Tod immer am /spawn respawnen */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRespawn(PlayerRespawnEvent e) {
+        if (!spawnOnDeath) {
+            return;
+        }
+        Location spawn = getSpawn();
+        if (spawn != null) {
+            e.setRespawnLocation(spawn);
+        }
+    }
+
+    /** Nach dem Leave beim nächsten Join zum /spawn teleportieren */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        if (!spawnOnJoin) {
+            return;
+        }
+        Player p = e.getPlayer();
+        Location spawn = getSpawn();
+        if (spawn == null || p.isDead()) {
+            return; // Tote Spieler landen über das Respawn-Event am Spawn
+        }
+        p.teleportAsync(spawn);
+    }
+
     @EventHandler
     public void onExpChange(PlayerExpChangeEvent e) {
         Player p = e.getPlayer();
@@ -231,8 +271,8 @@ public final class AntiCombatLog extends JavaPlugin implements Listener, Command
             send(p, "command-blocked");
             return true;
         }
-        Location spawn = getConfig().getLocation("spawn");
-        if (spawn == null || spawn.getWorld() == null) {
+        Location spawn = getSpawn();
+        if (spawn == null) {
             send(p, "spawn-not-set");
             return true;
         }
